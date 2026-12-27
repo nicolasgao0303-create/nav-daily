@@ -110,9 +110,14 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);show(ids.length===1?'图片已复制':'已合并复制为一张长图')}
  catch{save(await blob,'分享图');show('浏览器未授权复制图片，已改为下载')}
  }
+ const separate=modal==='share'&&selected.filter(i=>i>=n).length>1&&typeof navigator.share==='function';
+ async function shareOne(i:number){
+ const {status}=await shareContent([i],'',pics.map(p=>p.blob),titles,n);
+ if(status==='fallback')show('这张图未能分享，请下载后发送')
+ }
  async function share(){
  const {status,copied}=await shareContent(selected,checkedText(selected),pics.map(p=>p.blob),titles,n);
- if(status==='fallback'){setTextCopied(copied);open('share');return}
+ if(status==='fallback'||status==='separate'){setTextCopied(copied);open('share');return}
  if(copied)show('文案已复制，可在微信中粘贴');
  else if(hasText&&status==='shared'){setManual(checkedText(selected));open('text')}
  }
@@ -149,7 +154,15 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  {modal==='计算说明'&&!m&&<><p>图文按各份额实际披露日更新。长图显示单位净值，区间收益使用复权单位净值计算，持有天数按自然日计算。</p><p>纯债和固收加文案展示年化收益，权益类展示区间收益。年化超过 25% 显示 ≥25%。历史原稿保留原始口径。</p></>}
  {modal==='计算说明'&&m&&<><p>以 A 类 011109 为准。每日涨跌与上一交易日比较。持有天数按购入日至截止日的自然日差计算。</p><p>区间收益 = 截止净值 ÷ 申购净值 − 1。折合年化 = (1 + 区间收益) 的 365 ÷ 持有天数 次方减 1。长图中零天或非正收益显示短横线，年化超过 25% 显示 ≥25%。</p><p>播报区间从自然日回推，基准日休市时取此前最近净值。近一年最大回撤按区间内净值较此前高点的最大跌幅计算。</p><p>本期样板净值与复权净值一致。手工补录适用于无分红、无拆分的交易日。业绩回顾从 2026 年 3 月首个交易日起展示。</p></>}
  {modal==='text'&&<textarea readOnly value={manual} onFocus={e=>e.target.select()}/>}
- {modal==='share'&&<><p>当前浏览器无法直接分享。{hasText?(textCopied?'文案已复制，请先在微信中粘贴发送。':'请先复制文案并在微信中粘贴发送。'):''}{selected.some(i=>i>=n)&&'可下载原图后在微信中发送。'}</p>{selected.map(i=><div className="item" key={i}>{titles[i]}{copyBtn(i)}{i>=n&&saveBtn(i)}</div>)}</>}
+ {modal==='share'&&<>
+ <p>{separate?'请逐张分享图片。每次从微信返回本页后，点下一张继续分享。':'当前浏览器无法直接分享。'}
+ {hasText&&(textCopied?'文案已复制，可在微信中粘贴。':'请先复制文案，在微信中粘贴发送。')}
+ {!separate&&selected.some(i=>i>=n)&&'可下载原图后在微信中发送。'}</p>
+ {selected.map(i=><div className="item" key={i}>
+ {separate&&i>=n?<button className="green share-one" onClick={()=>shareOne(i)}><Wechat/>分享{titles[i]}</button>:titles[i]}
+ {copyBtn(i)}{i>=n&&saveBtn(i)}
+ </div>)}
+ </>}
  </div>}
  </div></div>}
  {toast&&<aside role="status">{toast}</aside>}

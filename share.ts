@@ -8,6 +8,10 @@ export async function shareContent(ids:number[],copy:string,images:Blob[],titles
  const copied=ids.some(i=>i<textCount)?copyText(copy):false;
  const files=ids.filter(id=>id>=textCount).map((id,i)=>
    new File([images[id-textCount]],(i+1)+'-'+titles[id]+'.png',{type:'image/png'}));
+ // Android browsers can accept single PNGs but reject a multi-file handoff.
+ if(files.length>1&&navigator.share&&/Android/i.test(navigator.userAgent)){
+   return {status:'separate' as const,copied:await copied}
+ }
  const payload:ShareData=files.length?{files}:{text:copy};
  let status:'shared'|'cancelled'|'fallback'='fallback';
  try{
