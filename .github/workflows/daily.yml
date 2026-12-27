@@ -1,0 +1,94 @@
+name: Daily fund NAV
+on:
+  schedule:
+    # UTC -> Asia/Shanghai 21:30, 22:30, 23:30 and 08:30
+    - cron: '30 13,14,15 * * *'
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main, nav-cloud]
+concurrency:
+  group: fund-nav-${{ github.ref }}
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+      pending: ${{ steps.plan.outputs.pending }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch and validate iFinD data
+        env:
+          IFIND_FUND_AUTH: ${{ secrets.IFIND_FUND_AUTH }}
+          SLOT: ${{ github.event.schedule }}
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            python3 -u update.py
+          else
+            python3 -u update.py --verify
+          fi
+      - id: plan
+        name: Check for new or unpublished data
+        run: |
+          if [ -f pending.flag ]; then echo 'pending=yes' >> "$GITHUB_OUTPUT"; fi
+          sha256sum performance.json series.json history.json | sha256sum | cut -d' ' -f1 > version.txt
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && git diff --quiet -- performance.json series.json history.json; then
+            curl -fsSL --max-time 20 https://nicolasgao0303-create.github.io/nav-daily/version.txt -o live.txt || true
+            if cmp -s live.txt version.txt; then echo 'No new disclosure'; exit 0; fi
+          fi
+          echo 'build=yes' >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then echo 'publish=yes' >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v6
+        if: steps.plan.outputs.build == 'yes'
+        with:
+          node-version: 24
+      - name: Render and check all copies and images
+        if: steps.plan.outputs.build == 'yes'
+        run: |
+          if ! fc-list :lang=zh family | grep -q 'Noto Sans CJK'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq fonts-noto-cjk
+          fi
+          npm ci --ignore-scripts --no-audit --no-fund
+          node render.mjs
+          node build.mjs
+          cp version.txt site/
+      - name: Save verified snapshots
+        if: steps.plan.outputs.publish == 'yes'
+        run: |
+          cp site/index.html index.html
+          git add -- performance.json series.json history.json index.html
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh verified fund snapshots and website'
+            git push origin HEAD:main
+          fi
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.plan.outputs.publish == 'yes'
+        with:
+          path: site
+  publish:
+    needs: refresh
+    if: needs.refresh.outputs.publish == 'yes' && github.ref == 'refs/heads/main'
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+  disclosure-check:
+    needs: [refresh, publish]
+    if: always() && needs.refresh.outputs.pending == 'yes'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo '::error::08:30 复核仍有缺失，已保留对应产品原日期。请查看 refresh 摘要。'
+          exit 1
