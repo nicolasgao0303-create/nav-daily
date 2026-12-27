@@ -1,0 +1,63 @@
+name: iFinD connectivity check
+on:
+  push:
+    branches: [ifind-connectivity-check]
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Test the fund MCP endpoint
+        env:
+          IFIND_FUND_AUTH: ${{ secrets.IFIND_FUND_AUTH }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request as http, urllib.error, json, os, re, sys
+          class NoRedirect(http.HTTPRedirectHandler):
+              def redirect_request(self,*args):return None
+          opener=http.build_opener(NoRedirect)
+          url="https://api-mcp.51ifind.com:8643/ds-mcp-servers/hexin-ifind-ds-fund-mcp"
+          headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream"}
+          auth=os.environ.get("IFIND_FUND_AUTH")
+          if auth:headers["Authorization"]=auth
+          print("MCP auth configured:",bool(auth))
+          def rpc(method,params,idx):
+              d={"jsonrpc":"2.0","method":method,"params":params}
+              if idx:d["id"]=idx
+              req=http.Request(url,json.dumps(d).encode(),headers)
+              try:
+                  with opener.open(req,timeout=40) as res:
+                      print(method,"HTTP",res.status)
+                      if res.headers.get("Mcp-Session-Id"):headers["Mcp-Session-Id"]=res.headers["Mcp-Session-Id"]
+                      if idx is None:return
+                      if "text/event-stream" in res.headers.get("Content-Type",""):
+                          for line in res:
+                              if line.startswith(b"data:"):
+                                  event=json.loads(line[5:])
+                                  if event.get("id")==idx:break
+                      else:event=json.load(res)
+              except urllib.error.HTTPError as e:
+                  print(method,"HTTP",e.code)
+                  if not auth and e.code==401:
+                      print("Reachable. Add IFIND_FUND_AUTH in Actions secrets and re-run for the NAV check.")
+                      sys.exit(0)
+                  sys.exit(1)
+              except Exception as e:
+                  print(method,type(e).__name__,type(getattr(e,"reason",None)).__name__)
+                  sys.exit(1)
+              if "result" not in event:sys.exit("No MCP result")
+              return event["result"]
+          info=rpc("initialize",{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"nav-check","version":"1.0"}},1)
+          headers["MCP-Protocol-Version"]=info["protocolVersion"]
+          rpc("notifications/initialized",{},None)
+          tools=rpc("tools/list",{},2)["tools"]
+          name="get_fund_market_performance"
+          if name not in [t["name"] for t in tools]:sys.exit("Fund performance tool missing")
+          print("Fund performance tool available")
+          result=rpc("tools/call",{"name":name,"arguments":{"query":"南方晖元6个月持有债券A(011109.OF)在2026年12月25日的单位净值和净值日期"}},3)
+          text=json.dumps(result,ensure_ascii=False)
+          passed=not result.get("isError") and all(re.search(p,text) for p in ["011109",r"2026.?(?:12).?25",r"\b1\.03290*\b"])
+          print("NAV matches 2026-12-25 snapshot:",passed)
+          if not passed:sys.exit(1)
+          PY
