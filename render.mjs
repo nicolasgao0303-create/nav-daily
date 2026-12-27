@@ -52,9 +52,11 @@ for(const p of products){
    canvas=poster({date:date.split('-').map(Number)},summary);
    posters++;
   }
-  const bytes=canvas.toBuffer('image/png');
+  // Quality 100 selects lossless WebP in @napi-rs/canvas.
+  const ext=file.includes('table')?'webp':'png';
+  const bytes=canvas.toBuffer('image/'+ext,100);
   assert.ok(bytes.length>10000);
-  await writeFile('site/current/'+date+'-'+file.split('.')[0]+'.png',bytes);
+  await writeFile('site/current/'+date+'-'+file.split('.')[0]+'.'+ext,bytes);
  }
 }
 assert.equal(nav['011109'].nav,history[nav['011109'].date]);

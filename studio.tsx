@@ -58,14 +58,25 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
 
  useEffect(()=>{
  let live=true;const urls:string[]=[];
- Promise.all(product.photos.map(async file=>{
+ product.photos.forEach(async (file,index)=>{
+ try{
  const code=file.slice(0,6);
  const title=code==='202110'?'南方润元纯债C':product.code==='003295'?'南方安裕混合':product.name;
- const cached=day===current?await original('current/'+day+'-'+file.split('.')[0]+'.png').catch(()=>null):null;
+ const cached=day===current?await original('current/'+day+'-'+file.split('.')[0]+(file.includes('table')?'.webp':'.png')).catch(()=>null):null;
  const canvas=cached??(day===product.date?await original(file):m?(file.includes('table')?table(m):poster(m)):
    file.includes('table')?table(review(code),title+'('+code+')'):poster({date:day.split('-').map(Number)},broadcast(product)));
- const blob=await png(canvas);const url=URL.createObjectURL(blob);if(!live)URL.revokeObjectURL(url);else urls.push(url);return {canvas,blob,url}
- })).then(images=>{if(live)setPics(images)}).catch(()=>{if(live)setError('图片生成失败，请刷新重试')});
+ if(!live)return;
+ const blob=await png(canvas);
+ if(!live)return;
+ const url=URL.createObjectURL(blob);
+ urls.push(url);
+ setPics(prev=>{
+  const next=prev.slice();
+  next[index]={canvas,blob,url};
+  return next
+ });
+ }catch{if(live)setError('图片生成失败，请刷新重试')}
+ });
  return ()=>{live=false;urls.forEach(u=>URL.revokeObjectURL(u))}
  },[m,day,product]);
  useEffect(()=>{
@@ -75,7 +86,7 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  return ()=>{window.removeEventListener('keydown',close);document.body.style.overflow=''}
  },[modal]);
  const pos=days.indexOf(day),count=sel.filter(Boolean).length,selected=sel.flatMap((b,i)=>b?[i]:[]);
- const hasText=selected.some(i=>i<n),waiting=selected.some(i=>i>=n)&&!pics.length;
+ const hasText=selected.some(i=>i<n),waiting=selected.some(i=>i>=n&&!pics[i-n]);
  const checkedText=(ids:number[])=>ids.filter(i=>i<n).map(i=>texts[i]).join('\n\n');
  const show=(s:string)=>{setToast(s);clearTimeout(timer.current);timer.current=window.setTimeout(()=>setToast(''),2600)};
  function change(date:string){if(date!==day){setPics([]);setError('');setDay(date)}setModal('')}
@@ -106,8 +117,8 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  else if(hasText&&status==='shared'){setManual(checkedText(selected));open('text')}
  }
  const ix=titles.indexOf(modal),months=Array.from(new Set(days.map(d=>d.slice(0,7))));
- const copyBtn=(i:number)=><button className="action" disabled={i>=n&&!pics.length} onClick={()=>copy([i])}><Copy size={16}/>{i>=n?'复制图片':'复制文案'}</button>;
- const saveBtn=(i:number)=><button className="icon" title={'下载'+titles[i]} aria-label={'下载'+titles[i]} disabled={!pics.length} onClick={()=>save(pics[i-n].blob,titles[i])}><Download size={18}/></button>;
+ const copyBtn=(i:number)=><button className="action" disabled={i>=n&&!pics[i-n]} onClick={()=>copy([i])}><Copy size={16}/>{i>=n?'复制图片':'复制文案'}</button>;
+ const saveBtn=(i:number)=><button className="icon" title={'下载'+titles[i]} aria-label={'下载'+titles[i]} disabled={!pics[i-n]} onClick={()=>save(pics[i-n].blob,titles[i])}><Download size={18}/></button>;
  return <>
  <header><div className="wrap"><div className="brand"><img src="./favicon.svg" alt=""/>净值速递</div><nav><button className="active" onClick={()=>{change(latest);window.scrollTo(0,0)}}>净值跟踪</button><button onClick={()=>open('历史记录')}>历史记录</button></nav><div className="spacer"/></div></header>
  <main className="wrap">
@@ -119,11 +130,11 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  {day===product.date&&<p className="archive">历史原稿 · 图文保留上传时的数值与口径</p>}
  {error&&<p role="alert">{error}</p>}
  {!!product.photos.length&&<div className="pair">{titles.slice(n).map((_,k)=>k+n).map(i=><section className="card" key={i}><div className="top">{checkbox(i)}<div className="actions">{copyBtn(i)}{saveBtn(i)}</div></div>
- <button className={'preview p'+(i===n+1?2:1)} aria-label={'放大查看'+titles[i]} onClick={()=>open(titles[i])} disabled={!pics.length}>{pics[i-n]&&<img src={pics[i-n].url} alt={titles[i]}/>}<span><Expand size={17}/></span>{i!==n+1&&<strong>查看完整长图</strong>}</button>
+ <button className={'preview p'+(i===n+1?2:1)} aria-label={'放大查看'+titles[i]} onClick={()=>open(titles[i])} disabled={!pics[i-n]}>{pics[i-n]&&<img src={pics[i-n].url} alt={titles[i]}/>}<span><Expand size={17}/></span>{i!==n+1&&<strong>查看完整长图</strong>}</button>
  </section>)}</div>}
  <div className="note">{day===product.date?'历史原稿':'数据来源：iFinD'} · 截至 {day} <button onClick={()=>open('计算说明')}><Info size={15}/>计算说明</button></div>
  </main>
- <footer><div className="wrap">{checkbox(-1)}<span className="count">已选 <b>{count}</b> 项</span><div className="spacer"/><button className="secondary" disabled={!count||waiting} onClick={()=>copy(selected)}><Copy size={17}/>{hasText?'复制文案':'复制图片'}</button><button className="green" disabled={!count||waiting} onClick={share}><Wechat/>分享到微信</button></div></footer>
+ <footer><div className="wrap">{checkbox(-1)}<span className="count">已选 <b>{count}</b> 项</span><div className="spacer"/><button className="secondary" disabled={!count||(!hasText&&waiting)} onClick={()=>copy(selected)}><Copy size={17}/>{hasText?'复制文案':'复制图片'}</button><button className="green" disabled={!count||waiting} onClick={share}><Wechat/>分享到微信</button></div></footer>
  {modal&&<div className="backdrop" onClick={e=>{if(e.target===e.currentTarget)setModal('')}}><div role="dialog" aria-modal="true" aria-label={modal} className={'panel '+(ix>=n?'large':'')}>
  <div className="top"><h2>{ix>=n?modal:({text:'长按选择并复制文案',share:'分享到微信'} as any)[modal]||modal}</h2>
  {ix>=n&&<><button className="icon" title="缩放" onClick={()=>setZoom(!zoom)}>{zoom?<ZoomOut/>:<ZoomIn/>}</button>{copyBtn(ix)}{saveBtn(ix)}</>}

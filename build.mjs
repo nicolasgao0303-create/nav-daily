@@ -1,6 +1,7 @@
 import {build} from 'esbuild';
 import {mkdir,writeFile,readFile,copyFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import performance from './performance.json' with {type:'json'};
 import catalog from './catalog.json' with {type:'json'};
 
 const out='site';
@@ -25,9 +26,13 @@ if(Object.keys(metafile.inputs).some(file=>/chatgpt-auth|app\/nav\/|^db\/|\.env/
    /X-Nav-Editor|使用 ChatGPT 登录|refresh_token|access_token|appgprj_|\/Users\//i.test(js))
  throw Error('Unexpected private dependency: '+js.match(/X-Nav-Editor|使用 ChatGPT 登录|refresh_token|access_token|appgprj_|\/Users\//ig)?.join(','));
 const css=await readFile('globals.css','utf8');
+const first=catalog[0];
+const preload=first.photos.map(file=>
+ `<link rel="preload" as="image" href="./current/${performance[first.code].date}-${file.split('.')[0]}.${file.includes('table')?'webp':'png'}">`
+).join('');
 const html=`<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>净值速递 · 南方基金</title><link rel="icon" href="./favicon.svg">
+<title>净值速递 · 南方基金</title><link rel="icon" href="./favicon.svg">${preload}
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <style>${css}</style></head><body><div id="app"><noscript>请启用 JavaScript 查看净值图文。</noscript></div>
