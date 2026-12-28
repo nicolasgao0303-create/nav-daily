@@ -49,7 +49,7 @@ export function poster(r:Pick<Report,'date'> & Partial<Report>,custom?:ReturnTyp
  });
  return el
 }
-export function combined(images:HTMLCanvasElement[]){
+export function combined(images:HTMLImageElement[]){
  const w=1258;
  const height=Math.ceil(images.reduce((sum,img)=>sum+img.height*w/img.width,0));
  const {el,c}=paper(w,height,1);

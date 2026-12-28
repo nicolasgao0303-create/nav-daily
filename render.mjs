@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import {build} from 'esbuild';
 import {createCanvas,Path2D,GlobalFonts} from '@napi-rs/canvas';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -54,11 +55,13 @@ for(const p of products){
    canvas=poster({date:date.split('-').map(Number)},summary);
    posters++;
   }
-  // Quality 100 selects lossless WebP in @napi-rs/canvas.
-  const ext=file.includes('table')?'webp':'png';
-  const bytes=canvas.toBuffer('image/'+ext,100);
+  // Flat backgrounds and text compress well without dithering. Keep every pixel at its original size.
+  const raw={width:canvas.width,height:canvas.height,channels:4};
+  const bytes=await sharp(canvas.data(),{raw}).png({
+   colours:file.includes('table')?16:64,dither:0,compressionLevel:9,effort:4
+  }).toBuffer();
   assert.ok(bytes.length>10000);
-  await writeFile('site/current/'+date+'-'+file.split('.')[0]+'.'+ext,bytes);
+  await writeFile('site/current/'+date+'-'+file.split('.')[0]+'-compact.png',bytes);
  }
 }
 assert.equal(nav['011109'].nav,history[nav['011109'].date]);

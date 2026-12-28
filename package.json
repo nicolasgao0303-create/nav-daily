@@ -1,1 +1,1 @@
-{"private":true,"type":"module","dependencies":{"@napi-rs/canvas":"0.1.80","esbuild":"0.28.0","lucide-react":"1.31.0","react":"19.2.6","react-dom":"19.2.6"}}
+{"private":true,"type":"module","dependencies":{"@napi-rs/canvas":"0.1.80","esbuild":"0.28.0","lucide-react":"1.31.0","react":"19.2.6","react-dom":"19.2.6","sharp":"0.35.4"}}

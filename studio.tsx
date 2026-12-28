@@ -10,14 +10,21 @@ import published from './published.json';
 import {LayoutGrid,Search} from 'lucide-react';
 
 type Props={values:Series};
-async function original(file:string){
+async function loadPng(file:string){
+ const res=await fetch('./'+file);
+ if(!res.ok)throw Error('图片加载失败');
+ const blob=await res.blob();
+ if(blob.type!=='image/png')throw Error('图片格式错误');
+ return blob
+}
+async function archiveFallback(file:string){
  const img=new Image();
  img.src='./'+file;
  await img.decode();
  const canvas=document.createElement('canvas');
  canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
  canvas.getContext('2d')!.drawImage(img,0,0);
- return canvas
+ return png(canvas)
 }
 export default function Studio(props:Props){
  const [product,setProduct]=useState<Product>(products[0]);
@@ -34,7 +41,7 @@ export default function Studio(props:Props){
   </div>
  }/>
 }
-type Picture={canvas:HTMLCanvasElement,url:string,blob:Blob};
+type Picture={image:HTMLImageElement,url:string,blob:Blob};
 function Wechat(){return <svg viewBox="0 0 30 26" width="23" height="21" fill="currentColor"><path d="M5 17C-5 10 4-1 14 2Q21 3 22 9C14 8 9 14 11 20L8 19L3 21Z"/><path d="M25 22C33 17 28 9 20 10C9 11 9 24 22 23L27 25Z"/>{[[8,8],[15,8],[18,15],[24,15]].map(([x,y])=><circle key={x} cx={x} cy={y} r="1.25" fill="#0a9959"/>)}</svg>}
 function Workspace({data,product,select,tabs}:{data:Series;product:Product;select:(p:Product)=>void;tabs:React.ReactNode}){
  const [search,setSearch]=useState('');
@@ -65,17 +72,28 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  try{
  const code=file.slice(0,6);
  const title=tableTitle(product,code);
- const cached=day===current?await original('current/'+day+'-'+file.split('.')[0]+(file.includes('table')?'.webp':'.png')).catch(()=>null):null;
- const canvas=cached??(day===product.date?await original(file):m?(file.includes('table')?table(m):poster(m)):
-   file.includes('table')?table(review(code),title+'('+code+')'):poster({date:day.split('-').map(Number)},broadcast(product,code)));
+ const base=file.split('.')[0];
+ // Use the same encoded PNG for preview, clipboard, saving and sharing.
+ let blob:Blob|null=null;
+ if(day===current)blob=await loadPng('current/'+day+'-'+base+'-compact.png').catch(()=>null);
  if(!live)return;
- const blob=await png(canvas);
+ if(!blob&&day===product.date)blob=await loadPng('archive/'+base+'.png').catch(()=>archiveFallback(file));
+ if(!blob){
+  const canvas=file.includes('table')?
+   (m?table(m):table(review(code),title+'('+code+')')):
+   (m?poster(m):poster({date:day.split('-').map(Number)},broadcast(product,code)));
+  blob=await png(canvas)
+ }
  if(!live)return;
  const url=URL.createObjectURL(blob);
  urls.push(url);
+ const image=new Image();
+ image.src=url;
+ await image.decode();
+ if(!live)return;
  setPics(prev=>{
   const next=prev.slice();
-  next[index]={canvas,blob,url};
+  next[index]={image,blob,url};
   return next
  });
  }catch{if(live)setError('图片生成失败，请刷新重试')}
@@ -116,7 +134,7 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  }
  const images=ids.map(i=>pics[i-n]);
  if(!images.every(Boolean))return show('图片准备中，请稍后重试');
- const blob=ids.length===1?Promise.resolve(images[0].blob):png(combined(images.map(p=>p.canvas)));
+ const blob=ids.length===1?Promise.resolve(images[0].blob):png(combined(images.map(p=>p.image)));
  try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);show(ids.length===1?'图片已复制':'已合并复制为一张长图')}
  catch{save(await blob,'分享图');show('浏览器未授权复制图片，已改为下载')}
  }
