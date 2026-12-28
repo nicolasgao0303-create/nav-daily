@@ -16,11 +16,11 @@ from pathlib import Path
 DAY = timedelta(days=1)
 START = dict(x.split(':') for x in (
     '202108:20120720 009534:20200616 019700:20240507 003295:20161115 '
-    '001570:20151119 018665:20230823 006961:20190315 013822:20211118 '
+    '001570:20151119 018665:20230823 006961:20190315 013822:20211118 013823:20211118 '
     '008761:20200227 000997:20150210 022434:20241112 000561:20140725 '
     '008632:20191216 007149:20190617 022629:20250428 017085:20230227').split())
 FOF = {'017085', '022629'}
-GROUPS = [('003295','022434','009534'), ('202108','202110')]
+GROUPS = [('003295','022434','009534'), ('202108','202110'), ('013822','013823')]
 RATIO = '区间复权单位净值增长率'
 DD = '最大回撤率'
 URL = 'https://api-mcp.51ifind.com:8643/ds-mcp-servers/hexin-ifind-ds-fund-mcp'
@@ -205,7 +205,7 @@ def run(pool,target,verify):
     old,series,history=map(read,['performance','series','history'])
     current=quotes(pool,list(old),target)
     print('查询交易日',target,'返回份额',len(current),'/',len(old),flush=True)
-    if len(old)!=23 or len(series)!=17:
+    if len(old)!=24 or len(series)!=18:
         sys.exit('份额清单不完整')
     if not current:
         sys.exit('没有可用净值，停止发布')

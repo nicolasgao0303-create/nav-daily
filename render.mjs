@@ -11,7 +11,7 @@ globalThis.Path2D=Path2D;
 const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),contents:
  "export * from './report'; export * from './pictures'; export {nextDate} from './math';"},
  bundle:true,platform:'node',format:'esm',write:false});
-const {products,refresh,asOf,review,broadcast,nextDate,table,poster}=
+const {products,refresh,asOf,photosFor,tableTitle,review,broadcast,nextDate,table,poster}=
  await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 const published={};
 let tables=0,posters=0;
@@ -28,24 +28,26 @@ for(const p of products){
   assert.ok(copies[0].endsWith(copies[1]));
  }
  if(!p.photos.length)continue;
- const summary=broadcast(p);
- assert.equal(summary.values.length,4);
- assert.doesNotMatch(JSON.stringify(summary),/NaN|undefined|Infinity/);
- for(const file of p.photos){
+ for(const file of photosFor(p,date)){
   const code=file.slice(0,6);
+  const summary=broadcast(p,code==='202110'?p.code:code);
+  assert.equal(summary.values.length,4);
+  assert.doesNotMatch(JSON.stringify(summary),/NaN|undefined|Infinity/);
+  assert.equal(nav[code].date,date);
+  if(code==='013823')assert.equal(summary.codes,'C类 013823');
   let canvas;
   if(file.includes('table')){
    const data=review(code),last=data.rows.at(-1);
    assert.equal(last[0],date);
    assert.equal(last[1],nav[code].nav.toFixed(4));
    assert.equal(last[2],'0');
-   if(code===p.code)assert.equal(last[3],summary.daily);
+   if(code!=='202110')assert.equal(last[3],summary.daily);
    for(const [i,row] of data.rows.entries()){
     if(i)assert.equal(row[0],nextDate(data.rows[i-1][0]));
     assert.doesNotMatch(row.join(),/NaN|Infinity/);
     assert.ok(!(parseFloat(row[5])>25));
    }
-   const title=code==='202110'?'南方润元纯债C':code==='003295'?'南方安裕混合':p.name;
+   const title=tableTitle(p,code);
    canvas=table(data,title+'('+code+')');
    tables++;
   }else{
@@ -61,6 +63,6 @@ for(const p of products){
 }
 assert.equal(nav['011109'].nav,history[nav['011109'].date]);
 const counts={tabs:products.length,copies:Object.values(published).flat().length,tables,posters};
-assert.deepEqual(counts,{tabs:21,copies:23,tables:17,posters:16});
+assert.deepEqual(counts,{tabs:21,copies:23,tables:18,posters:17});
 await writeFile('published.json',JSON.stringify(published));
 console.log('Rendered and validated',counts);

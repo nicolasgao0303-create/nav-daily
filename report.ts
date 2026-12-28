@@ -10,6 +10,14 @@ const snapshots:Record<string,Snapshot>=performance;
 const history:Record<string,(string|number)[][]>=series;
 export function asOf(product:Product){return snapshots[product.code].date}
 
+// The original archive predates the separate C-class pair.
+export function photosFor(p:Product,day:string){
+ return p.code==='013822'&&day===asOf(p)?[...p.photos,'013823-table.webp','013823-poster.png']:p.photos
+}
+export function tableTitle(p:Product,code:string){
+ return code==='013823'?p.name+'C':code==='202110'?'南方润元纯债C':code==='003295'?'南方安裕混合':p.name
+}
+
 function value(code:string,key:string){
  const n=snapshots[code][key];
  if(typeof n!=='number'||!Number.isFinite(n))throw Error(code+' 缺少 '+key);
@@ -81,8 +89,8 @@ const highlights:Record<string,string[]>={
  '000561':['中长期纯债，久期3–7年弹性调节','持有7天免赎回费，申赎灵活'],
  '008632':['短债策略布局，不投股票和可转债','持有7天免赎回费，申赎灵活']
 };
-export function broadcast(p:Product){
- const c=p.code, r=(field:string)=>rate(c,field);
+export function broadcast(p:Product,c=p.code){
+ const r=(field:string)=>rate(c,field);
  let labels=['近三月','近六月','近一年',c==='011109'?'近两年':'成立以来'];
  let fields=['a3','a6','a12',c==='011109'?'a24':'life'];
  let lines:string[];
@@ -93,8 +101,8 @@ export function broadcast(p:Product){
   fields=['e1','e3','a12','life'];labels=['近一月','近三月','近一年','成立以来年化'];
   lines=['固收打底：权益仓位不超30%，兼顾稳健与收益弹性','长跑绩优：成立以来年化回报'+r('life'),'老将掌舵：18年证券从业经验，擅长股债搭配与左侧布局','回撤控制：近一年最大回撤'+r('dd')]
  }else{
-  const [strategy,fee]=highlights[c];
+  const [strategy,fee]=highlights[p.code];
   lines=['策略好：'+strategy,'收益表现：近一年年化收益'+r('a12')+'，'+(c==='011109'?'近两年年化收益'+r('a24'):'成立以来年化收益'+r('life')),'回撤表现：近一年最大回撤'+r('dd'),fee]
  }
- return {name:p.poster,codes:c==='003295'?'A类 003295':['018665','022629'].includes(c)?'A类 '+c:p.codes.replace(' · ','  '),daily:r('daily'),labels,values:fields.map(r),absolute:['003295','017523'].includes(c),lines}
+ return {name:c==='013823'?p.poster+'C':p.poster,codes:c==='013823'?'C类 013823':c==='003295'?'A类 003295':['018665','022629'].includes(c)?'A类 '+c:p.codes.replace(' · ','  '),daily:r('daily'),labels,values:fields.map(r),absolute:['003295','017523'].includes(c),lines}
 }

@@ -5,7 +5,7 @@ import Landscape from './Landscape';
 import {metrics,openDay,type Series} from './math';
 import {poster,table,png,combined} from './pictures';
 import {shareContent} from './share';
-import {products,review,broadcast,asOf,type Product} from './report';
+import {products,photosFor,tableTitle,review,broadcast,asOf,type Product} from './report';
 import published from './published.json';
 import {LayoutGrid,Search} from 'lucide-react';
 
@@ -41,12 +41,15 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  const first=product===products[0],current=asOf(product);
  const days=useMemo(()=>first?Object.keys(data).filter(d=>d>='2026-03-02'&&openDay(d)).sort():[product.date,current],[data,first,product,current]);
  const latest=days[days.length-1];
- const [day,setDay]=useState(latest), [sel,setSel]=useState([true,...Object.keys(product.texts).slice(1).map(()=>false),...product.photos.map((_,i)=>i<2)]);
+ const [day,setDay]=useState(latest);
+ const photos=useMemo(()=>photosFor(product,day),[product,day]);
+ const [sel,setSel]=useState([true,...Object.keys(product.texts).slice(1).map(()=>false),...photos.map((_,i)=>i<2)]);
+ const android=/Android/i.test(navigator.userAgent);
  const m=useMemo(()=>first&&day!==current&&day!==product.date?metrics(data,day):null,[first,current,product,data,day]);
  const texts:string[]=m?[m.copy]:day===product.date?Object.values(product.texts) as string[]:published[product.code as keyof typeof published];
  const n=texts.length;
- const titles=[...Object.keys(product.texts),...product.photos.map((file,i)=>{
-  const prefix=product.code==='003295'?'安裕 ':product.code==='202108'&&i!==1?(i===0?'A类 ':'C类 '):'';
+ const titles=[...Object.keys(product.texts),...photos.map((file,i)=>{
+  const prefix=product.code==='013822'?(file.startsWith('013823')?'C类 ':'A类 '):product.code==='003295'?'安裕 ':product.code==='202108'&&i!==1?(i===0?'A类 ':'C类 '):'';
   return prefix+(file.includes('table')?'业绩回顾长图':'净值播报图')
  })];
  const [manual,setManual]=useState('');
@@ -58,13 +61,13 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
 
  useEffect(()=>{
  let live=true;const urls:string[]=[];
- product.photos.forEach(async (file,index)=>{
+ photos.forEach(async (file,index)=>{
  try{
  const code=file.slice(0,6);
- const title=code==='202110'?'南方润元纯债C':product.code==='003295'?'南方安裕混合':product.name;
+ const title=tableTitle(product,code);
  const cached=day===current?await original('current/'+day+'-'+file.split('.')[0]+(file.includes('table')?'.webp':'.png')).catch(()=>null):null;
  const canvas=cached??(day===product.date?await original(file):m?(file.includes('table')?table(m):poster(m)):
-   file.includes('table')?table(review(code),title+'('+code+')'):poster({date:day.split('-').map(Number)},broadcast(product)));
+   file.includes('table')?table(review(code),title+'('+code+')'):poster({date:day.split('-').map(Number)},broadcast(product,code)));
  if(!live)return;
  const blob=await png(canvas);
  if(!live)return;
@@ -78,7 +81,7 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  }catch{if(live)setError('图片生成失败，请刷新重试')}
  });
  return ()=>{live=false;urls.forEach(u=>URL.revokeObjectURL(u))}
- },[m,day,product]);
+ },[m,day,product,photos]);
  useEffect(()=>{
  if(!modal)return;
  const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setModal('')};
@@ -89,7 +92,14 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  const hasText=selected.some(i=>i<n),waiting=selected.some(i=>i>=n&&!pics[i-n]);
  const checkedText=(ids:number[])=>ids.filter(i=>i<n).map(i=>texts[i]).join('\n\n');
  const show=(s:string)=>{setToast(s);clearTimeout(timer.current);timer.current=window.setTimeout(()=>setToast(''),2600)};
- function change(date:string){if(date!==day){setPics([]);setError('');setDay(date)}setModal('')}
+ function change(date:string){
+ if(date!==day){
+  const length=n+photosFor(product,date).length;
+  if(length!==sel.length)setSel(Array.from({length},(_,i)=>sel[i]??false));
+  setPics([]);setError('');setDay(date)
+ }
+ setModal('')
+ }
  function open(key:string){setZoom(false);setError('');setMonth(day.slice(0,7));setModal(key)}
  function save(blob:Blob,title:string){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=product.tab+'_'+day+'_'+title+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
@@ -123,6 +133,7 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  }
  const ix=titles.indexOf(modal),months=Array.from(new Set(days.map(d=>d.slice(0,7))));
  const copyBtn=(i:number)=><button className="action" disabled={i>=n&&!pics[i-n]} onClick={()=>copy([i])}><Copy size={16}/>{i>=n?'复制图片':'复制文案'}</button>;
+ const shareBtn=(i:number)=>android&&<button className="green direct" aria-label={'分享到微信：'+titles[i]} disabled={!pics[i-n]} onClick={()=>shareOne(i)}><Wechat/>分享到微信</button>;
  const saveBtn=(i:number)=><button className="icon" title={'下载'+titles[i]} aria-label={'下载'+titles[i]} disabled={!pics[i-n]} onClick={()=>save(pics[i-n].blob,titles[i])}><Download size={18}/></button>;
  return <>
  <header><div className="wrap"><div className="brand"><img src="./favicon.svg" alt=""/>净值速递</div><nav><button className="active" onClick={()=>{change(latest);window.scrollTo(0,0)}}>净值跟踪</button><button onClick={()=>open('历史记录')}>历史记录</button></nav><div className="spacer"/></div></header>
@@ -134,8 +145,9 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  <article>{message.split('\n').map((line,i)=><div key={i} className={/^(⚠|（)/.test(line)?'risk':!line?'gap':line.startsWith('💡')?'feature':''}>{line}</div>)}</article></section>)}
  {day===product.date&&<p className="archive">历史原稿 · 图文保留上传时的数值与口径</p>}
  {error&&<p role="alert">{error}</p>}
- {!!product.photos.length&&<div className="pair">{titles.slice(n).map((_,k)=>k+n).map(i=><section className="card" key={i}><div className="top">{checkbox(i)}<div className="actions">{copyBtn(i)}{saveBtn(i)}</div></div>
- <button className={'preview p'+(i===n+1?2:1)} aria-label={'放大查看'+titles[i]} onClick={()=>open(titles[i])} disabled={!pics[i-n]}>{pics[i-n]&&<img src={pics[i-n].url} alt={titles[i]}/>}<span><Expand size={17}/></span>{i!==n+1&&<strong>查看完整长图</strong>}</button>
+ {!!photos.length&&<div className="pair">{titles.slice(n).map((_,k)=>k+n).map(i=><section className="card" key={i}><div className="top">{checkbox(i)}<div className="actions">{copyBtn(i)}{saveBtn(i)}</div></div>
+ {shareBtn(i)}
+ <button className={'preview p'+(photos[i-n].includes('poster')?2:1)} aria-label={'放大查看'+titles[i]} onClick={()=>open(titles[i])} disabled={!pics[i-n]}>{pics[i-n]&&<img src={pics[i-n].url} alt={titles[i]}/>}<span><Expand size={17}/></span>{photos[i-n].includes('table')&&<strong>查看完整长图</strong>}</button>
  </section>)}</div>}
  <div className="note">{day===product.date?'历史原稿':'数据来源：iFinD'} · 截至 {day} <button onClick={()=>open('计算说明')}><Info size={15}/>计算说明</button></div>
  </main>
@@ -144,7 +156,7 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  <div className="top"><h2>{ix>=n?modal:({text:'长按选择并复制文案',share:'分享到微信'} as any)[modal]||modal}</h2>
  {ix>=n&&<><button className="icon" title="缩放" onClick={()=>setZoom(!zoom)}>{zoom?<ZoomOut/>:<ZoomIn/>}</button>{copyBtn(ix)}{saveBtn(ix)}</>}
  <button aria-label="关闭" className="icon" onClick={()=>setModal('')}><X size={21}/></button></div>
- {ix>=n?<div className="view"><img className={zoom?'zoom':''} src={pics[ix-n].url} alt={modal} onClick={()=>setZoom(!zoom)}/></div>:<div className="body">
+ {ix>=n?<>{shareBtn(ix)}<div className="view"><img className={zoom?'zoom':''} src={pics[ix-n].url} alt={modal} onClick={()=>setZoom(!zoom)}/></div></>:<div className="body">
  {modal==='全部产品'&&<><label className="search"><Search size={17}/><input autoFocus placeholder="搜索产品名称或代码" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="directory">
  {products.filter(p=>(p.name+p.codes+p.tab+Object.values(p.texts).join('').match(/南方[^】\n]+/g)?.join('')).toLowerCase().includes(search.trim().toLowerCase())).map(p=><button key={p.code} className={p===product?'current':''} onClick={()=>{setModal('');select(p)}}>{p.tab}<small>{p.codes}</small></button>)}
  </div></>}
