@@ -155,13 +155,18 @@ def request(task):
             break
         if attempt:
             time.sleep(2**attempt)
+        # Repeating the shorthand can return 区间收益率(年化) without the adjustment basis.
+        query=suffix
+        if attempt and start:
+            query=('查询指标：'+RATIO+'（起始交易日期：'+start+'，截止交易日期：'+end+
+                   '，是否年化：'+('是' if annual else '否')+'）'+('、'+DD if dd else ''))
         size=len(missing) if not attempt else max(1,len(missing)//2) if attempt==1 else 1
         for i in range(0,len(missing),size):
             batch=missing[i:i+size]
             try:
                 if not getattr(thread,'client',None):
                     thread.client=Client()
-                rows,params=thread.client.query(','.join(c+'.OF' for c in batch)+' '+suffix)
+                rows,params=thread.client.query(','.join(c+'.OF' for c in batch)+' '+query)
                 for code in batch:
                     try:
                         result[code]=extract(rows[code],params,end,start,annual,dd)
