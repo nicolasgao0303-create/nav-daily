@@ -208,19 +208,25 @@ def add_row(last,q):
 
 def run(pool,target,verify):
     old,series,history=map(read,['performance','series','history'])
-    current=quotes(pool,list(old),target)
-    print('查询交易日',target,'返回份额',len(current),'/',len(old),flush=True)
     if len(old)!=24 or len(series)!=18:
         sys.exit('份额清单不完整')
+    backfill=os.getenv('BACKFILL')=='true' and not verify
+    expected={c:str(previous(target,2) if c in FOF else target) for c in old}
+    codes=[c for c in old if not backfill or old[c]['date']<expected[c]]
+    if not codes:
+        print('所有份额均已更新，无需补取',target,flush=True)
+        return
+    current=quotes(pool,codes,target)
+    print('查询交易日',target,'返回份额',len(current),'/',len(codes),flush=True)
     if not current:
         sys.exit('没有可用净值，停止发布')
     needed=defaultdict(list)
     pending=set()
     candidates={}
-    for code,row in old.items():
+    for code in codes:
+        row=old[code]
         q=current.get(code)
-        expected=previous(target,2) if code in FOF else target
-        if not q or q['date']<str(expected):
+        if not q or q['date']<expected[code]:
             pending.add(code)
         if not q or q['date']<row['date']:
             pending.add(code)
@@ -314,13 +320,13 @@ def run(pool,target,verify):
             print('交易日',target,'更新',len(changed),'待补取',','.join(sorted(pending)) or '无',file=f)
             for c in sorted(old):
                 print('-',c,old[c]['date'],file=f)
-    if pending and os.getenv('SLOT')=='30 0 * * *':
+    if pending and backfill:
         Path('pending.flag').touch()
 
 if __name__=='__main__':
     now=datetime.now(timezone(timedelta(hours=8)))
     day=now.date()
-    if now.hour<15 or os.getenv('SLOT')=='30 0 * * *' or not trading(day):
+    if now.hour<15 or not trading(day):
         day=previous(day)
     with ThreadPoolExecutor(max_workers=3) as pool:
         run(pool,day,'--verify' in sys.argv)
