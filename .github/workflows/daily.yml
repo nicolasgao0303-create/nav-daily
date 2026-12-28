@@ -1,8 +1,9 @@
 name: Daily fund NAV
 on:
   schedule:
-    # UTC -> Asia/Shanghai 21:00 refresh, 22:00 backfill
-    - cron: '0 13 * * *'
+    # UTC -> Asia/Shanghai 20:55 and 21:15 refresh, 22:00 backfill
+    - cron: '55 12 * * *'
+    - cron: '15 13 * * *'
     - cron: '0 14 * * *'
   workflow_dispatch:
   push:
