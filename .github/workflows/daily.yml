@@ -1,9 +1,9 @@
 name: Daily fund NAV
 on:
   schedule:
-    # UTC -> Asia/Shanghai 21:30, 22:30, 23:30 and 08:30
-    - cron: '30 13,14,15 * * *'
-    - cron: '30 0 * * *'
+    # UTC -> Asia/Shanghai 21:00 refresh, 22:00 backfill
+    - cron: '0 13 * * *'
+    - cron: '0 14 * * *'
   workflow_dispatch:
   push:
     branches: [main, nav-cloud]
@@ -25,7 +25,7 @@ jobs:
       - name: Fetch and validate iFinD data
         env:
           IFIND_FUND_AUTH: ${{ secrets.IFIND_FUND_AUTH }}
-          SLOT: ${{ github.event.schedule }}
+          BACKFILL: ${{ github.event.schedule == '0 14 * * *' }}
         run: |
           if [ "$GITHUB_REF" = refs/heads/main ]; then
             python3 -u update.py
@@ -90,5 +90,5 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - run: |
-          echo '::error::08:30 复核仍有缺失，已保留对应产品原日期。请查看 refresh 摘要。'
+          echo '::error::22:00 补取后仍有缺失，已保留对应产品原日期。请查看 refresh 摘要。'
           exit 1
