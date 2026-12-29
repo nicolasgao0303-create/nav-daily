@@ -1,4 +1,5 @@
 name: Daily fund NAV
+run-name: ${{ inputs.slot && format('NAV · {0}', inputs.slot) || github.event.head_commit.message || 'Daily fund NAV' }}
 on:
   schedule:
     # UTC -> Asia/Shanghai 20:55 refresh, 21:15 and 22:00 backfill
@@ -6,6 +7,12 @@ on:
     - cron: '15 13 * * *'
     - cron: '0 14 * * *'
   workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Beijing time (manual runs refresh all funds)'
+        type: choice
+        default: manual
+        options: [manual, '20:55', '21:15', '22:00']
   push:
     branches: [main, nav-cloud]
 concurrency:
@@ -26,7 +33,7 @@ jobs:
       - name: Fetch and validate iFinD data
         env:
           IFIND_FUND_AUTH: ${{ secrets.IFIND_FUND_AUTH }}
-          BACKFILL: ${{ github.event.schedule == '15 13 * * *' || github.event.schedule == '0 14 * * *' }}
+          BACKFILL: ${{ github.event.schedule == '15 13 * * *' || github.event.schedule == '0 14 * * *' || inputs.slot == '21:15' || inputs.slot == '22:00' }}
         run: |
           if [ "$GITHUB_REF" = refs/heads/main ]; then
             python3 -u update.py
@@ -35,10 +42,12 @@ jobs:
           fi
       - id: plan
         name: Check for new or unpublished data
+        env:
+          CLOCK_RUN: ${{ inputs.slot != '' && inputs.slot != 'manual' }}
         run: |
           if [ -f pending.flag ]; then echo 'pending=yes' >> "$GITHUB_OUTPUT"; fi
           sha256sum performance.json series.json history.json | sha256sum | cut -d' ' -f1 > version.txt
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && git diff --quiet -- performance.json series.json history.json; then
+          if { [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$CLOCK_RUN" = true ]; } && git diff --quiet -- performance.json series.json history.json; then
             curl -fsSL --max-time 20 https://nicolasgao0303-create.github.io/nav-daily/version.txt -o live.txt || true
             if cmp -s live.txt version.txt; then echo 'No new disclosure'; exit 0; fi
           fi
@@ -87,7 +96,7 @@ jobs:
         uses: actions/deploy-pages@v4
   disclosure-check:
     needs: [refresh, publish]
-    if: always() && github.event.schedule == '0 14 * * *' && needs.refresh.outputs.pending == 'yes'
+    if: always() && (github.event.schedule == '0 14 * * *' || inputs.slot == '22:00') && needs.refresh.outputs.pending == 'yes'
     runs-on: ubuntu-24.04
     steps:
       - run: |
