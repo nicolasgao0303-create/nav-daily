@@ -32,17 +32,9 @@ function rate(code:string,key:string,sign=false){
  return (digits==='0.00'?'':n<0?'-':sign?'+':'')+digits+'%'
 }
 
-// Include the first trading day's return. Freeze the figure at the 2026 year-end disclosure.
 function haoxiangPerformance(){
- const rows=history['017085'].filter(row=>String(row[0]).startsWith('2026-'));
- const first=rows[0],last=rows[rows.length-1];
- if(first[0]!=='2026-01-05')throw Error('浩祥缺少年初净值');
- const gain=Number(last[2])/Number(first[2])*(1+Number(first[3])/100)-1;
- const period=last[0]==='2026-12-31'?'2026年度':'2026年1月1日至'+String(last[0]).split('-').map(Number).slice(1).join('月')+'日';
- const cutoff=snapshots['017085'].date.split('-').map(Number).join('/');
  return [
-  '📊南方浩祥A（017085）｜截至'+cutoff,
-  '📈'+period+'收益率：'+pct(gain,true),
+  '📊汪轻舟代表产品南方浩祥（017085）',
   '📈近1年年化：'+rate('017085','a12',true),
   '🚀近2年年化：'+rate('017085','a24',true),
   '🔥近3年年化：'+rate('017085','a36',true),
@@ -78,6 +70,10 @@ export function refresh(original:string,date:string){
    const key=period[0].startsWith('成立')?'life':period[0]==='今年以来'?'e0':(line.slice(0,offset).includes('年化')?'a':'e')+months[period[1]];
    return rate(code,key,true)
   })
+ }
+ if(code==='032618'&&line.startsWith('⚠️数据来源')&&snapshots['017085'].date!==date){
+  const cutoff=snapshots['017085'].date.split('-').map(Number).join('/');
+  return line.replace(/截至2026\/12\/\d+/, '浩祥截至'+cutoff+'，其余业绩截至'+date.split('-').map(Number).join('/'))
  }
  return line.replace(/2026\/12\/\d+/,date.split('-').map(Number).join('/'))
  }).join('\n')

@@ -26,8 +26,8 @@ for(const p of products){
  }
  if(p.tab==='工行联赛'){
   assert.deepEqual([...copies[0].matchAll(/^🆔A类(\d{6})/gm)].map(m=>m[1]),['022434','008256','032618']);
-  const hao=copies[0].split('📊南方浩祥A（017085）｜截至')[1];
-  assert.ok(hao.startsWith(nav['017085'].date.split('-').map(Number).join('/')+'\n📈2026'));
+  const hao=copies[0].split('📊汪轻舟代表产品南方浩祥（017085）\n')[1].split('\n\n⚠️数据来源')[0];
+  assert.equal(hao.split('\n').length,4);
   assert.deepEqual([...hao.matchAll(/(近\d年|成立以来)年化：/g)].map(m=>m[1]),['近1年','近2年','近3年','成立以来']);
   assert.doesNotMatch(copies[0],/安裕|升元|C类|032618[\s\S]*当日涨跌幅/);
  }
