@@ -6,7 +6,7 @@ import performance from './performance.json' with {type:'json'};
 import catalog from './catalog.json' with {type:'json'};
 
 const out='site';
-const files=catalog.flatMap(p=>p.photos);
+const files=catalog.filter(p=>p.date).flatMap(p=>p.photos);
 if(files.some(file=>!/^\d{6}-(table|poster)\.(jpg|png)$/.test(file)))throw Error('Unexpected file name');
 await mkdir(out,{recursive:true});
 

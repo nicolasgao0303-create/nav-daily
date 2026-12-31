@@ -46,7 +46,7 @@ function Wechat(){return <svg viewBox="0 0 30 26" width="23" height="21" fill="c
 function Workspace({data,product,select,tabs}:{data:Series;product:Product;select:(p:Product)=>void;tabs:React.ReactNode}){
  const [search,setSearch]=useState('');
  const first=product===products[0],current=asOf(product);
- const days=useMemo(()=>first?Object.keys(data).filter(d=>d>='2026-03-02'&&openDay(d)).sort():[product.date,current],[data,first,product,current]);
+ const days=useMemo(()=>first?Object.keys(data).filter(d=>d>='2026-03-02'&&openDay(d)).sort():[product.date,current].filter(Boolean),[data,first,product,current]);
  const latest=days[days.length-1];
  const [day,setDay]=useState(latest);
  const photos=useMemo(()=>photosFor(product,day),[product,day]);
@@ -56,7 +56,7 @@ function Workspace({data,product,select,tabs}:{data:Series;product:Product;selec
  const texts:string[]=m?[m.copy]:day===product.date?Object.values(product.texts) as string[]:published[product.code as keyof typeof published];
  const n=texts.length;
  const titles=[...Object.keys(product.texts),...photos.map((file,i)=>{
-  const prefix=product.code==='013822'?(file.startsWith('013823')?'C类 ':'A类 '):product.code==='003295'?'安裕 ':product.code==='202108'&&i!==1?(i===0?'A类 ':'C类 '):'';
+  const prefix=product.code==='013822'?(file.startsWith('013823')?'C类 ':'A类 '):product.code==='008256'?'1–5年国开债 ':product.code==='202108'&&i!==1?(i===0?'A类 ':'C类 '):'';
   return prefix+(file.includes('table')?'业绩回顾长图':'净值播报图')
  })];
  const [manual,setManual]=useState('');

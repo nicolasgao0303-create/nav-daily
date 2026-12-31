@@ -25,8 +25,13 @@ for(const p of products){
   assert.doesNotMatch(copy,/NaN|undefined|006586|Infinity/);
  }
  if(p.tab==='工行联赛'){
-  assert.deepEqual(copies[0].match(/\d{6}/g),['022434','009534','003295']);
-  assert.ok(copies[0].endsWith(copies[1]));
+  assert.deepEqual([...copies[0].matchAll(/^🆔A类(\d{6})/gm)].map(m=>m[1]),['022434','008256','032618']);
+  assert.match(copies[0],/南方浩祥A（017085）2026.*收益率：[+-]\d+\.\d+%/);
+  assert.doesNotMatch(copies[0],/安裕|升元|C类|032618[\s\S]*当日涨跌幅/);
+ }
+ if(p.code==='022629'){
+  assert.ok(copies[0].includes('1月长盈推荐'));
+  assert.ok(copies[0].includes('当日涨跌幅：'+broadcast(p).daily.replace(/^(?!-|0\.00)/,'+')));
  }
  if(!p.photos.length)continue;
  for(const file of photosFor(p,date)){
@@ -66,6 +71,6 @@ for(const p of products){
 }
 assert.equal(nav['011109'].nav,history[nav['011109'].date]);
 const counts={tabs:products.length,copies:Object.values(published).flat().length,tables,posters};
-assert.deepEqual(counts,{tabs:21,copies:23,tables:18,posters:17});
+assert.deepEqual(counts,{tabs:21,copies:22,tables:18,posters:17});
 await writeFile('published.json',JSON.stringify(published));
 console.log('Rendered and validated',counts);

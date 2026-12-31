@@ -15,7 +15,7 @@ export function photosFor(p:Product,day:string){
  return p.code==='013822'&&day===asOf(p)?[...p.photos,'013823-table.webp','013823-poster.png']:p.photos
 }
 export function tableTitle(p:Product,code:string){
- return code==='013823'?p.name+'C':code==='202110'?'南方润元纯债C':code==='003295'?'南方安裕混合':p.name
+ return code==='013823'?p.name+'C':code==='202110'?'南方润元纯债C':code==='008256'?p.poster:p.name
 }
 
 function value(code:string,key:string){
@@ -32,14 +32,29 @@ function rate(code:string,key:string,sign=false){
  return (digits==='0.00'?'':n<0?'-':sign?'+':'')+digits+'%'
 }
 
+// Include the first trading day's return. Freeze the figure at the 2026 year-end disclosure.
+function haoxiang2026(){
+ const rows=history['017085'].filter(row=>String(row[0]).startsWith('2026-'));
+ const first=rows[0],last=rows[rows.length-1];
+ if(first[0]!=='2026-01-05')throw Error('浩祥缺少年初净值');
+ const gain=Number(last[2])/Number(first[2])*(1+Number(first[3])/100)-1;
+ const period=last[0]==='2026-12-31'?'2026年度':'2026年1月1日至'+String(last[0]).split('-').map(Number).slice(1).join('月')+'日';
+ return '汪轻舟管理的南方浩祥A（017085）'+period+'收益率：'+pct(gain,true)
+}
+
 export function refresh(original:string,date:string){
+ if(original.startsWith('🌈【12月长盈')){
+  original=original.replace('12月长盈 15%中枢','1月长盈推荐').replace('🚀近三月','当日涨跌幅\n🚀近三月')
+ }
  let code='';
  return original.split('\n').map(line=>{
  const id=line.match(/^🆔.*?[ACE]类\s*(\d{6})/);
  if(id){
   code=id[1];
+  if(code==='032618')return line; // 募集期，无净值
   if(snapshots[code]?.date!==date)throw Error(code+' 净值日期不一致');
  }
+ if(line.includes('{浩祥年度业绩}'))return '📊'+haoxiang2026();
  if(line.includes('最新净值'))return line.replace(/\d+\.\d+/,value(code,'nav').toFixed(4));
  if(line.includes('当日涨跌幅')){
   const daily=value(code,'daily');
@@ -97,12 +112,11 @@ export function broadcast(p:Product,c=p.code){
  if(c==='017523'){
   fields=['e7','e1','e3','e36'];labels=['近一周','近一月','近三月','近三年'];
   lines=['弹性强：北交所30cm涨跌幅机制，成长行情启动时弹性更突出','成长足：聚焦专精特新，覆盖电力设备、电子等创新方向','韧性好：近期市场震荡中多次领涨抗跌','持有灵活：A/C类持有满7天0赎回费']
- }else if(c==='003295'){
-  fields=['e1','e3','a12','life'];labels=['近一月','近三月','近一年','成立以来年化'];
-  lines=['固收打底：权益仓位不超30%，兼顾稳健与收益弹性','长跑绩优：成立以来年化回报'+r('life'),'老将掌舵：18年证券从业经验，擅长股债搭配与左侧布局','回撤控制：近一年最大回撤'+r('dd')]
+ }else if(c==='008256'){
+  lines=['指数跟踪：紧跟中债1–5年国开行债券指数','持仓聚焦：主要配置国家开发银行发行的政策性金融债','久期定位：组合久期约2–3年，利率敏感度介于短债与长债之间','波动回顾：近一年最大回撤'+r('dd')+'，同期年化收益'+r('a12')]
  }else{
   const [strategy,fee]=highlights[p.code];
   lines=['策略好：'+strategy,'收益表现：近一年年化收益'+r('a12')+'，'+(c==='011109'?'近两年年化收益'+r('a24'):'成立以来年化收益'+r('life')),'回撤表现：近一年最大回撤'+r('dd'),fee]
  }
- return {name:c==='013823'?p.poster+'C':p.poster,codes:c==='013823'?'C类 013823':c==='003295'?'A类 003295':['018665','022629'].includes(c)?'A类 '+c:p.codes.replace(' · ','  '),daily:r('daily'),labels,values:fields.map(r),absolute:['003295','017523'].includes(c),lines}
+ return {name:c==='013823'?p.poster+'C':p.poster,codes:c==='013823'?'C类 013823':['018665','022629','008256'].includes(c)?'A类 '+c:p.codes.replace(' · ','  '),daily:r('daily'),labels,values:fields.map(r),absolute:c==='017523',lines}
 }
