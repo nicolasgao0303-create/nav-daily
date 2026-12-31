@@ -7,7 +7,7 @@ on:
         description: 'Beijing time (manual runs refresh all funds)'
         type: choice
         default: manual
-        options: [manual, '20:55', '21:15', '22:00']
+        options: [manual, '20:55', '21:15', '22:00', '23:00']
   push:
     branches: [main, nav-cloud]
 concurrency:
@@ -28,7 +28,7 @@ jobs:
       - name: Fetch and validate iFinD data
         env:
           IFIND_FUND_AUTH: ${{ secrets.IFIND_FUND_AUTH }}
-          BACKFILL: ${{ inputs.slot == '21:15' || inputs.slot == '22:00' }}
+          BACKFILL: ${{ inputs.slot == '21:15' || inputs.slot == '22:00' || inputs.slot == '23:00' }}
         run: |
           if [ "$GITHUB_REF" = refs/heads/main ]; then
             python3 -u update.py
@@ -91,9 +91,9 @@ jobs:
         uses: actions/deploy-pages@v4
   disclosure-check:
     needs: [refresh, publish]
-    if: always() && inputs.slot == '22:00' && needs.refresh.outputs.pending == 'yes'
+    if: always() && inputs.slot == '23:00' && needs.refresh.outputs.pending == 'yes'
     runs-on: ubuntu-24.04
     steps:
       - run: |
-          echo '::error::22:00 补取后仍有缺失，已保留对应产品原日期。请查看 refresh 摘要。'
+          echo '::error::23:00 补取后仍有缺失，已保留对应产品原日期。请查看 refresh 摘要。'
           exit 1
